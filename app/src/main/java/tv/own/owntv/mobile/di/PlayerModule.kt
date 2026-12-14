@@ -5,6 +5,7 @@ import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 import tv.own.owntv.core.subtitles.SubtitleController
 import tv.own.owntv.mobile.cast.CastController
+import tv.own.owntv.mobile.playback.BackgroundPicture
 import tv.own.owntv.mobile.playback.DataSaverGate
 import tv.own.owntv.mobile.playback.PipController
 import tv.own.owntv.mobile.ui.player.SubtitleSearchViewModel
@@ -55,6 +56,7 @@ val playerModule = module {
     // Shared between the activity (which enters PiP) and the player screen (which knows whether the
     // picture is on screen at all).
     single { PipController() }
+    single { BackgroundPicture() }
     // Asked by both tuners before a stream opens, so Data saver refuses in one place rather than two.
     single { DataSaverGate(context = androidContext(), settings = get(), localeStore = get()) }
     // Audio focus and the system media session. Both arguments differ from the television's defaults

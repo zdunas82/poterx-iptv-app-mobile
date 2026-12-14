@@ -35,6 +35,7 @@ import tv.own.owntv.core.i18n.AppLocale
 import tv.own.owntv.core.i18n.LocaleStore
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.mobile.cast.CastController
+import tv.own.owntv.mobile.playback.BackgroundPicture
 import tv.own.owntv.mobile.playback.PipController
 import tv.own.owntv.mobile.ui.screens.live.LiveTuner
 import tv.own.owntv.mobile.ui.components.MobileSheetHost
@@ -82,9 +83,9 @@ open class MainActivity : FragmentActivity() {
     private var audioOnScreenOff = true
     private var pausedForBackground = false
 
-    /** Set when *this* class dropped the picture on the way off screen, so returning restores it —
-     *  and a sound-only mode the user chose themselves is left exactly as they left it. */
-    private var droppedVideoForBackground = false
+    /** What *this* class did to the picture on the way off screen, so returning restores it — and a
+     *  sound-only mode the user chose themselves is left exactly as they left it. Outlives the activity. */
+    private val backgroundPicture: BackgroundPicture by inject()
 
     /** Set the moment the floating window opens, and cleared by whichever comes first: coming back to
      *  full screen, or the window being closed — see [onPictureInPictureModeChanged]. */
@@ -242,13 +243,10 @@ open class MainActivity : FragmentActivity() {
         // Sound-only first, then stop. The window is gone, so there is no surface and no reason to keep
         // a video decoder alive — and it settles what the play button in the quick panel will do next.
         //
-        // Flagged as *this* class's doing, exactly as the screen-off path flags it, so coming back
+        // Noted as *this* class's doing, exactly as the screen-off path notes it, so coming back
         // undoes it. Without that, tapping the quick-panel controls opened the app with sound and a
         // black screen — and there is no full-screen sound-only mode in this app.
-        if (!playing.audioOnly.value) {
-            droppedVideoForBackground = true
-            playing.enterAudioOnly()
-        }
+        backgroundPicture.drop(playing)
         if (playing.isPlaying.value) playing.togglePlayPause()
     }
 
@@ -310,11 +308,9 @@ open class MainActivity : FragmentActivity() {
         // Only when the user wants the picture dropped. With that switch off the stream keeps
         // decoding video nobody is looking at, which is their choice to make and costs battery.
         if (!audioOnScreenOff) return
-        // Not if they are already in sound-only mode on purpose — coming back must not hand them a
-        // picture they switched off themselves.
-        if (playing.audioOnly.value) return
-        droppedVideoForBackground = true
-        playing.enterAudioOnly()
+        // Does nothing if they are already in sound-only mode on purpose — coming back must not hand
+        // them a picture they switched off themselves.
+        backgroundPicture.drop(playing)
     }
 
     /** This activity's answer to core's permission hook, kept so only this one is taken away again. */
@@ -340,10 +336,7 @@ open class MainActivity : FragmentActivity() {
         lifecycleScope.launch { autoRefresh.check(includeStartup = false) }
         // Not before the relock check is done: what it found sealed must not come back first.
         relock.afterSealCheck {
-            if (droppedVideoForBackground) {
-                droppedVideoForBackground = false
-                engine.exitAudioOnly()
-            }
+            backgroundPicture.restore(engine)
             if (pausedForBackground) {
                 pausedForBackground = false
                 if (tuner.hasStream && !engine.isPlaying.value) engine.togglePlayPause()

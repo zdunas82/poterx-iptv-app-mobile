@@ -648,6 +648,10 @@ class LiveTuner(
             previewChannel = channel
             _previewing.value = true
             _channel.value = custom.value.itemNames[CustomizeKeys.channel(channel)]?.let { channel.copy(name = it) } ?: channel
+            // A preview is a picture. The engine keeps sound only across channels, and a muted preview in
+            // sound only has no track left to play: the pane stayed black on every channel, and so did
+            // the full screen opened from it.
+            exo.exitAudioOnly()
             live.preview(channel, muted = !settings.livePreviewAudio.first())
             _nowNext.value = epgReader.nowNext(channel, custom.value, settings.epgOffsetMinutes.first())
             loadSiblings(channel)
